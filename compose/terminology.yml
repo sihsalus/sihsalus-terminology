@@ -125,7 +125,7 @@ services:
 
   storage:
     <<: *service
-    image: rustfs/rustfs@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     mem_limit: 384m
     cpus: 0.25
     command: [/data]
@@ -144,7 +144,7 @@ services:
     profiles: [keycloak]
     # The fallback only renders older local-auth environments during backup/rollback.
     # SSO deployment validation requires a release-verified SIHSALUS digest.
-    image: ${TERMINOLOGY_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244}
+    image: ${TERMINOLOGY_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43}
     mem_limit: 1024m
     cpus: 0.75
     read_only: true

@@ -1,0 +1,22 @@
+# Vulnerabilities accepted in images this repository does not build from source.
+# Each line expires: once the date passes, the scan fails again and the risk is
+# reviewed, or the image that fixes it is pinned.
+
+# Keycloak 26.8.2 bundles Guava 33.6.0-jre; the fix (33.7.2) needs a Keycloak
+# release that ships it. A denial of service in Keycloak's own use of Guava, not
+# in anything this repository calls.
+CVE-2026-102554 exp:2027-01-15
+
+# OpenJDK in Keycloak's UBI 9 base distrusts eMudhra intermediate CA certificates.
+# Red Hat marks it will_not_fix in UBI 9, so no Keycloak image will carry a fix.
+# Review before it expires whether any server Keycloak reaches uses such a chain.
+CVE-2026-91403 exp:2027-01-15
+
+# RustFS 1.0.7 (alpine 3.24.2, latest upstream tag) ships busybox 1.37.0-r31;
+# the fix is r32 in Alpine. RustFS does not run busybox httpd.
+CVE-2026-140044 exp:2027-01-15
+
+# RustFS 1.0.7 ships OpenSSL 3.5.9-r1 (libssl3/libcrypto3); fixes are in Alpine
+# 3.5.9-r2/3.5.10-r0. Both are QUIC denials of service; RustFS serves no QUIC.
+CVE-2026-107494 exp:2027-01-15
+CVE-2026-124709 exp:2027-01-15
