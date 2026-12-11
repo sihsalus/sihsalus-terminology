@@ -39,6 +39,13 @@ ADD --checksum=sha256:58c8e0b813960d2a248e050c353baea73139b48a2ffc55382d42c69707
     /usr/share/elasticsearch/lib/lz4-java-1.11.4.jar
 RUN test -f /usr/share/elasticsearch/lib/lz4-java-1.11.1.jar \
     && rm /usr/share/elasticsearch/lib/lz4-java-1.11.1.jar
+# Watcher still bundles the affected sanitizer in the supported 8.19 series.
+# Remove this replacement once the pinned Elasticsearch image includes the fix.
+ADD --checksum=sha256:9133582523cd242a369b3d806925a92d9a30c541db913f6bc5470777a8713ce4 --chmod=644 \
+    https://repo.maven.apache.org/maven2/com/googlecode/owasp-java-html-sanitizer/owasp-java-html-sanitizer/20260921.1/owasp-java-html-sanitizer-20260921.1.jar \
+    /usr/share/elasticsearch/modules/x-pack-watcher/owasp-java-html-sanitizer-20260921.1.jar
+RUN test -f /usr/share/elasticsearch/modules/x-pack-watcher/owasp-java-html-sanitizer-20211018.2.jar \
+    && rm /usr/share/elasticsearch/modules/x-pack-watcher/owasp-java-html-sanitizer-20211018.2.jar
 USER 1000:0
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.source="https://github.com/sihsalus/sihsalus-terminology" \
