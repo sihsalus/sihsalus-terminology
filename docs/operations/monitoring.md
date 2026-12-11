@@ -1,14 +1,13 @@
 # Monitoreo externo de terminología
 
-Candidato preparado el 4 de noviembre de 2026. **No está activo hasta aprobar e
-integrar este cambio en main.** La integración activa la agenda y el primer aviso.
-No despliega imágenes ni cambia el servidor. El workflow runtime existente
-también se ejecuta al integrar en main y publica sus artifacts habituales.
+El workflow `Terminology availability` comprueba el servicio desde GitHub
+Actions. El workflow runtime también se ejecuta al integrar cambios en main y
+publica las imágenes que superan sus verificaciones.
 
 ## Alcance y avisos
 
 GitHub Actions ejecuta monitor.yml a los minutos 7, 22, 37 y 52 de cada hora,
-desde fuera de la VM. Cada comprobación reintenta tres veces con diez segundos
+desde fuera de la VM. Cada comprobación realiza hasta tres intentos con diez segundos
 entre intentos. Comprueba:
 
 - Entrada web y HTTPS.
@@ -25,13 +24,13 @@ no necesita SSH ni credenciales administrativas de OCL o Keycloak.
 
 Los avisos van exclusivamente a la dirección revisada de
 TERMINOLOGY_MONITOR_RECIPIENT, variable del entorno terminology, desde la cuenta
-SMTP existente. Se envían al inicio, al cambiar entre correcto e incidencia,
-y al reintentar un aviso que no se pudo enviar. Una incidencia persistente con
-aviso aceptado no genera un correo cada quince minutos. El historial nativo
-de ejecuciones y sus jobs conserva el estado; no se añaden bases de datos,
-issues ni cachés de estado.
+SMTP existente. Cada incidente confirmado produce un correo tras los reintentos
+de la sonda. Si SMTP no acepta el aviso, el workflow lo vuelve a intentar en
+la siguiente comprobación fallida. Los resultados correctos y la recuperación
+quedan en el historial de GitHub Actions.
 
-Ejemplo de asunto: [SIHSALUS Terminología] INCIDENCIA.
+El asunto es `[SIHSALUS Terminología] INCIDENCIA`. El mensaje lleva las
+cabeceras `Auto-Submitted: auto-generated` e `Importance: low`.
 El cuerpo identifica cada comprobación, su resultado y duración total con
 reintentos, además del portal y el enlace a la ejecución. El mismo detalle
 queda visible en el resumen nativo de GitHub Actions.
@@ -47,7 +46,7 @@ Antes de integrar, ejecutar la suite de operaciones y el diagnóstico HTTPS:
       python3 -B scripts/terminology/monitor.py probe --skip-smtp
 
 El diagnóstico anterior es de solo lectura y no envía mensajes.
-Antes de activar, configurar TERMINOLOGY_MONITOR_RECIPIENT con la dirección
+Antes de activar los avisos, configurar TERMINOLOGY_MONITOR_RECIPIENT con la dirección
 exacta autorizada por el usuario. El workflow usa los valores y la contraseña SMTP ya registrados en el entorno
 terminology; una prueba local no verifica que ese secreto remoto siga vigente.
 La primera ejecución aprobada debe verificarlo y confirmar recepción del aviso

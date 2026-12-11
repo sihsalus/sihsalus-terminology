@@ -41,7 +41,7 @@ jobs:
   notify:
     name: Notify group
     needs: probe
-    if: always()
+    if: ${{ always() && needs.probe.result == 'failure' && needs.probe.outputs.report != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: terminology
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Notify only initial state, transitions or failed notification retries
+      - name: Notify once per incident and retry unaccepted mail
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TERMINOLOGY_MONITOR_RECIPIENT: ${{ vars.TERMINOLOGY_MONITOR_RECIPIENT }}
