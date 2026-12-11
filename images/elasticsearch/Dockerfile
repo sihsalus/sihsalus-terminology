@@ -9,6 +9,8 @@ RUN python patch-embedded-jackson.py
 
 FROM upstream
 USER root
+# Refresh OS packages when the source revision changes.
+ARG SOURCE_COMMIT
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && rm /usr/share/elasticsearch/bin/elasticsearch-sql-cli /usr/share/elasticsearch/bin/elasticsearch-sql-cli-8.19.22.jar
@@ -47,6 +49,5 @@ ADD --checksum=sha256:9133582523cd242a369b3d806925a92d9a30c541db913f6bc5470777a8
 RUN test -f /usr/share/elasticsearch/modules/x-pack-watcher/owasp-java-html-sanitizer-20211018.2.jar \
     && rm /usr/share/elasticsearch/modules/x-pack-watcher/owasp-java-html-sanitizer-20211018.2.jar
 USER 1000:0
-ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.source="https://github.com/sihsalus/sihsalus-terminology" \
       org.opencontainers.image.revision="${SOURCE_COMMIT}"
