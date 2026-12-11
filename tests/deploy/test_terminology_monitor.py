@@ -63,28 +63,36 @@ class MonitorTest(unittest.TestCase):
         with patch.object(monitor.time, "sleep"):
             self.assertEqual(monitor.retry("endpoint", check)["error"], "HTTP 302")
 
-    def test_notifications_initial_outage_recovery_and_retry(self):
+    def test_only_new_or_unreported_incidents_need_mail(self):
         for current, previous, notice, expected in (
-            ("success", None, None, True),
+            ("success", None, None, False),
             ("failure", "success", "success", True),
             ("failure", "failure", "success", False),
-            ("success", "failure", "success", True),
+            ("success", "failure", "success", False),
             ("success", "success", "success", False),
             ("failure", "failure", "failure", True),
-            ("success", "success", "failure", True),
+            ("success", "success", "failure", False),
             ("failure", None, "success", True),
+            ("cancelled", "failure", "success", False),
+            ("skipped", "failure", "success", False),
         ):
             with self.subTest(current=current, previous=previous, notice=notice):
                 self.assertEqual(monitor.needs_notice(current, previous, notice), expected)
 
     @patch.dict(os.environ, {"GITHUB_RUN_ID": "12", "GITHUB_REF_NAME": "main"})
     def test_history_uses_latest_completed_run_before_current(self):
-        runs = {"workflow_runs": [{"id": 11}, {"id": 10}, {"id": 12}, {"id": 13}]}
+        runs = {"workflow_runs": [
+            {"id": 9, "conclusion": "success"},
+            {"id": 10, "conclusion": "failure"},
+            {"id": 11, "conclusion": "cancelled"},
+            {"id": 12, "conclusion": "failure"},
+            {"id": 13, "conclusion": "success"},
+        ]}
         jobs = {"jobs": [{"name": "Probe service", "conclusion": "failure"},
                          {"name": "Notify group", "conclusion": "success"}]}
         with patch.object(monitor, "github", side_effect=[runs, jobs]) as api:
             self.assertEqual(monitor.previous_result(), ("failure", "success"))
-            self.assertEqual(api.call_args.args[0], "/actions/runs/11/jobs?per_page=100")
+            self.assertEqual(api.call_args.args[0], "/actions/runs/10/jobs?per_page=100")
 
     def test_smtp_probe_does_not_send_mail(self):
         with patch.object(monitor, "smtp_connection") as connection:
@@ -99,8 +107,10 @@ class MonitorTest(unittest.TestCase):
         "GITHUB_REPOSITORY": "example/repo", "GITHUB_RUN_ID": "12",
     })
     def test_notice_goes_only_to_requested_group(self):
-        message = monitor.notice_message("failure")
+        message = monitor.notice_message()
         self.assertEqual(message["To"], "group@example.org")
+        self.assertEqual(message["Auto-Submitted"], "auto-generated")
+        self.assertEqual(message["Importance"], "low")
         self.assertIsNone(message["Cc"])
         self.assertIsNone(message["Bcc"])
         self.assertIn("/actions/runs/12", message.get_content())
@@ -116,6 +126,13 @@ class MonitorTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 monitor.notify()
 
+    @patch.dict(os.environ, {"PROBE_RESULT": "failure", "TERMINOLOGY_MONITOR_RECIPIENT": " "})
+    def test_missing_recipient_is_reported_without_contacting_smtp(self):
+        with patch.object(monitor, "previous_result", return_value=("success", "skipped")), \
+                patch.object(monitor, "smtp_connection") as connection:
+            with self.assertRaisesRegex(monitor.ProbeFailure, "TERMINOLOGY_MONITOR_RECIPIENT is empty"):
+                monitor.notify()
+            connection.assert_not_called()
 
     def test_report_is_exported_for_failed_job_and_human_summary(self):
         report = {"checks": [{"check": "redis", "status": "failed",
@@ -138,7 +155,7 @@ class MonitorTest(unittest.TestCase):
         "PROBE_REPORT": '{"checks":[{"check":"redis","status":"failed","duration_ms":21400,"error":"HTTP 503"}]}',
     })
     def test_incident_email_names_failed_component_and_duration(self):
-        message = monitor.notice_message("failure")
+        message = monitor.notice_message()
         self.assertIn("INCIDENCIA", str(message["Subject"]))
         self.assertIn("redis: FALLO (21400 ms): HTTP 503", message.get_content())
 
@@ -150,7 +167,7 @@ class MonitorTest(unittest.TestCase):
         "PROBE_REPORT": "incomplete report",
     })
     def test_incomplete_probe_report_does_not_prevent_incident_email(self):
-        message = monitor.notice_message("failure")
+        message = monitor.notice_message()
         self.assertIn("INCIDENCIA", str(message["Subject"]))
         self.assertIn("No se pudo leer el detalle", message.get_content())
         self.assertIn("/actions/runs/12", message.get_content())

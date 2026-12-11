@@ -175,7 +175,7 @@ def previous_result():
     query = urlencode({"status": "completed", "branch": os.environ["GITHUB_REF_NAME"], "per_page": 20})
     runs = github("/actions/workflows/" + WORKFLOW + "/runs?" + query)["workflow_runs"]
     current = int(os.environ["GITHUB_RUN_ID"])
-    runs = [run for run in runs if run["id"] < current]
+    runs = [run for run in runs if run["id"] < current and run["conclusion"] in ("success", "failure")]
     if not runs:
         return None, None
     previous = max(runs, key=lambda run: run["id"])
@@ -185,34 +185,35 @@ def previous_result():
 
 
 def needs_notice(current, previous, previous_notice):
-    return previous is None or current != previous or previous_notice != "success"
+    return current == "failure" and (previous != "failure" or previous_notice != "success")
 
 
-def notice_message(current):
+def notice_message():
+    recipient = os.environ.get("TERMINOLOGY_MONITOR_RECIPIENT", "").strip()
+    if not recipient:
+        raise ProbeFailure("TERMINOLOGY_MONITOR_RECIPIENT is empty")
     try:
         report = json.loads(os.environ.get("PROBE_REPORT") or "{}")
         details = report_checks(report)
     except (ValueError, KeyError, TypeError):
         details = "No se pudo leer el detalle; revisa la ejecución."
-    state = "RECUPERADO / CORRECTO" if current == "success" else "INCIDENCIA"
     message = EmailMessage()
     message["From"] = "SIHSALUS Terminología <" + os.environ["TERMINOLOGY_EMAIL_HOST_USER"] + ">"
-    message["To"] = os.environ["TERMINOLOGY_MONITOR_RECIPIENT"]
-    message["Subject"] = "[SIHSALUS Terminología] " + state
+    message["To"] = recipient
+    message["Subject"] = "[SIHSALUS Terminología] INCIDENCIA"
+    message["Auto-Submitted"] = "auto-generated"
+    message["Importance"] = "low"
     message["Date"] = formatdate(localtime=False)
     message["Message-ID"] = make_msgid(domain=os.environ["TERMINOLOGY_EMAIL_HOST_USER"].split("@")[-1])
     run_url = ("https://github.com/" + os.environ["GITHUB_REPOSITORY"] +
                "/actions/runs/" + os.environ["GITHUB_RUN_ID"])
     message.set_content(
-        "Estado del monitoreo: " + state + "\n\n"
+        "Estado del monitoreo: INCIDENCIA\n\n"
         "Portal: https://" + os.environ["TERMINOLOGY_HOST"] + "/\n"
         "Comprobaciones: web, API, base de datos, búsqueda, workers, Redis, "
         "inicio de sesión, certificados y autenticación SMTP.\n"
         "Resultado de las comprobaciones (incluye reintentos):\n" + details + "\n\n"
-        "Detalle de esta ejecución: " + run_url + "\n\n"
-        "Un resultado correcto no acredita la entrega en bandeja de entrada "
-        "ni valida una importación clínica.\n"
-        "Aviso automático solicitado para este grupo; no contiene datos de usuarios.\n")
+        "Detalle de esta ejecución: " + run_url + "\n")
     return message
 
 
@@ -220,15 +221,18 @@ def notify():
     current = os.environ["PROBE_RESULT"]
     if current not in ("success", "failure", "cancelled", "skipped"):
         raise ProbeFailure("Unexpected probe job result")
+    if current != "failure":
+        return
     previous, previous_notice = previous_result()
     if not needs_notice(current, previous, previous_notice):
-        print("No state transition; no email sent.")
+        print("This incident was already accepted by SMTP.")
         return
+    message = notice_message()
     with smtp_connection() as client:
-        refused = client.send_message(notice_message(current))
+        refused = client.send_message(message)
         if refused:
             raise RuntimeError("Alert recipient refused")
-    print("Transition email accepted by SMTP for the configured group.")
+    print("Incident email accepted by SMTP for the configured recipient.")
 
 
 def main():
