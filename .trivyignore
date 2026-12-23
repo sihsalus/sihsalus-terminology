@@ -20,3 +20,9 @@ CVE-2026-140044 exp:2027-01-15
 # 3.5.9-r2/3.5.10-r0. Both are QUIC denials of service; RustFS serves no QUIC.
 CVE-2026-107494 exp:2027-01-15
 CVE-2026-124709 exp:2027-01-15
+
+# RustFS 1.0.7 ships busybox 1.37.0-r31; the fixes are r33 and r35. One is in the
+# shell, which only runs RustFS's start script with this repository's settings, and
+# the other in FTP downloads with wget, which that script does not make.
+CVE-2026-38754 exp:2027-01-15
+CVE-2026-124747 exp:2027-01-15
