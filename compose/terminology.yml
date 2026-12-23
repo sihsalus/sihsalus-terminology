@@ -214,6 +214,8 @@ services:
       <<: *app-env
       SKIP_MIGRATE_DB: "true"
       WEB_CONCURRENCY: "2"
+      # Each of the two processes keeps one connection. A new one per request cost more than most queries.
+      DB_CONN_MAX_AGE: "60"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

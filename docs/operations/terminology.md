@@ -370,10 +370,10 @@ Mantener los lotes y sus tareas coordinadoras por debajo de una hora y revisar
 este límite antes de ejecutar importaciones mayores. No se aplica una política
 de expulsión a las colas de Redis.
 
-El ejecutor prefork reutiliza conexiones PostgreSQL durante 60 segundos mediante
-`DB_CONN_MAX_AGE`. Django comprueba su salud y el ciclo de tareas de Celery cierra
-las conexiones caducadas o inutilizables. La API, el coordinador y el scheduler
-conservan el valor predeterminado cero. Se mantienen dos procesos ejecutores y
+El ejecutor prefork y la API reutilizan conexiones PostgreSQL durante 60 segundos
+mediante `DB_CONN_MAX_AGE`. Django comprueba su salud y el ciclo de tareas de Celery cierra
+las conexiones caducadas o inutilizables. El coordinador y el scheduler conservan
+el valor predeterminado cero. Se mantienen dos procesos ejecutores, dos de la API y
 el máximo de 40 conexiones de PostgreSQL; Keycloak dispone de un pool de hasta
 cinco conexiones dentro de ese presupuesto. Comprobar conexiones activas, recursos
 y rendimiento real después de una actualización de Django o Celery.
