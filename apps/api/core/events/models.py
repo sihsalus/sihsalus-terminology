@@ -1,5 +1,32 @@
+from django.apps import apps
 from django.db import models
 from pydash import has, compact
+
+# The resources an event can refer to, with the relations their descriptions read. The URL of a concept also
+# contains those of its source and owner, so the most specific ones go first.
+RESOURCES = (
+    ('/mappings/', 'mappings.Mapping', ('parent__organization', 'parent__user')),
+    ('/concepts/', 'concepts.Concept', ('parent__organization', 'parent__user')),
+    ('/sources/', 'sources.Source', ('organization', 'user')),
+    ('/collections/', 'collections.Collection', ('organization', 'user')),
+    ('/orgs/', 'orgs.Organization', ()),
+    ('/users/', 'users.UserProfile', ()),
+)
+
+
+def get_resources(urls):
+    """Returns the resources with these URLs, or None for the ones that are gone. Makes one query per type."""
+    pending = set(compact(urls))
+    resources = dict.fromkeys(pending)
+    for path, model, relations in RESOURCES:
+        matching = {url for url in pending if path in url}
+        if matching:
+            queryset = apps.get_model(model).objects.filter(uri__in=matching)
+            if relations:
+                queryset = queryset.select_related(*relations)
+            resources.update((resource.uri, resource) for resource in queryset)
+            pending -= matching
+    return resources
 
 
 class Event(models.Model):
@@ -18,6 +45,21 @@ class Event(models.Model):
     UNFOLLOWED = 'Unfollowed'
     JOINED = 'Joined'
     HIGHLIGHT_EVENT_TYPES = [CREATED, RELEASED]
+
+    _resources = {}  # by URL, set by load_resources
+
+    @classmethod
+    def load_resources(cls, events):
+        """Loads what a list of events reads at once, instead of making several queries for each event."""
+        models.prefetch_related_objects(events, 'actor')
+        resources = get_resources(url for event in events for url in (event.object_url, event.referenced_object_url))
+        for event in events:
+            event._resources = resources  # pylint: disable=protected-access
+
+    def _get_resource(self, url):
+        """Returns the resource loaded with the list, or queries it when the event was read on its own."""
+        resources = self._resources if url in self._resources else get_resources([url])
+        return resources.get(url)
 
     @property
     def is_joined_ocl(self):
@@ -75,37 +117,11 @@ class Event(models.Model):
 
     @property
     def object(self):
-        if '/orgs/' in self.object_url:
-            from core.orgs.models import Organization
-            return Organization.objects.filter(uri=self.object_url).first()
-        if '/users/' in self.object_url:
-            from core.users.models import UserProfile
-            return UserProfile.objects.filter(uri=self.object_url).first()
-        return None
+        return self._get_resource(self.object_url)
 
     @property
-    def referenced_object(self):  # pylint: disable=too-many-return-statements
-        if not self.referenced_object_url:
-            return None
-        if '/mappings/' in self.referenced_object_url:
-            from core.mappings.models import Mapping
-            return Mapping.objects.filter(uri=self.referenced_object_url).first()
-        if '/concepts/' in self.referenced_object_url:
-            from core.concepts.models import Concept
-            return Concept.objects.filter(uri=self.referenced_object_url).first()
-        if '/sources/' in self.referenced_object_url:
-            from core.sources.models import Source
-            return Source.objects.filter(uri=self.referenced_object_url).first()
-        if '/collections/' in self.referenced_object_url:
-            from core.collections.models import Collection
-            return Collection.objects.filter(uri=self.referenced_object_url).first()
-        if '/orgs/' in self.referenced_object_url:
-            from core.orgs.models import Organization
-            return Organization.objects.filter(uri=self.referenced_object_url).first()
-        if '/users/' in self.referenced_object_url:
-            from core.users.models import UserProfile
-            return UserProfile.objects.filter(uri=self.referenced_object_url).first()
-        return None
+    def referenced_object(self):
+        return self._get_resource(self.referenced_object_url)
 
     @property
     def referenced_object_repr(self):

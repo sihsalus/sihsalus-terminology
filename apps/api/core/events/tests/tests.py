@@ -3,6 +3,8 @@ from django.utils import timezone
 from core.common.tests import OCLTestCase
 from core.concepts.tests.factories import ConceptFactory
 from core.events.models import Event
+from core.events.serializers import EventSerializer
+from core.events.tests.factories import EventFactory
 from core.mappings.tests.factories import MappingFactory
 from core.orgs.tests.factories import OrganizationFactory
 from core.sources.tests.factories import OrganizationSourceFactory
@@ -102,6 +104,22 @@ class EventTest(OCLTestCase):
 
         self.org_event.referenced_object_url = batman.uri
         self.assertEqual(self.org_event.description, "Subscribed User:batman")
+
+    def test_list_makes_one_query_per_type_of_resource(self):
+        user_url = UserProfileFactory().url
+        urls = [*[OrganizationSourceFactory().url for _ in range(3)], '/orgs/gone/']
+        events = Event.objects.filter(
+            id__in=[EventFactory(object_url=user_url, referenced_object_url=url).id for url in urls]
+        ).order_by('id')
+        one_by_one = [EventSerializer(event).data for event in events]
+
+        with self.assertNumQueries(5):  # events, actors, sources, organizations and users
+            data = EventSerializer(events.all(), many=True).data
+
+        self.assertEqual(data, one_by_one)
+        self.assertEqual(data[0]['object']['url'], user_url)
+        self.assertEqual(data[0]['referenced_object']['url'], urls[0])
+        self.assertIsNone(data[3]['referenced_object'])
 
     def test_clean_fields(self):
         self.user_event.referenced_object_url = '/orgs/waynecorp/'

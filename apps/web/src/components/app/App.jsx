@@ -16,31 +16,37 @@ import DocumentTitle from "./DocumentTitle"
 import './App.scss';
 import { hotjar } from 'react-hotjar';
 import APIService from '../../services/APIService'
+import loadPage from '../../services/pageLoader'
 import Header from './Header';
 import Dashboard from '../dashboard/Dashboard';
-import Search from '../search/Search';
 import OIDLoginCallback from '../users/OIDLoginCallback';
 import { OperationsContext } from './LayoutContext';
 import Alert from '../common/Alert';
-import RepoHome from '../repos/RepoHome';
-import RepoCreate from '../repos/RepoCreate'
-import CompareVersions from '../repos/CompareVersions';
-import UserHome from '../users/UserHome'
-import UserEdit from '../users/UserEdit';
-import UserSettings from '../users/UserSettings';
-import OrgHome from '../orgs/OrgHome';
-import URLRegistry from '../url-registry/URLRegistry'
+import PageLoading from '../common/PageLoading';
 import SigninRedirect from './SigninRedirect'
 import SignupRedirect from './SignupRedirect'
 import LocalEmailVerification from '../users/LocalEmailVerification'
-import OrgCreate from '../orgs/OrgCreate'
-import ImportHome from '../imports/ImportHome'
-import ConceptsComparison from '../concepts/ConceptsComparison'
-import MappingsComparison from '../mappings/MappingsComparison'
 import CheckAuth from './CheckAuth'
 import { loadUsageDashboard } from "../../common/plugins/loader";
 import UserChip from '../users/UserChip'
 import UserTooltip from '../users/UserTooltip'
+
+// The home page needs none of these, so each one loads when it is opened. The two that visitors open most are
+// fetched in the background once the home page has loaded.
+const lazyPage = load => React.lazy(() => loadPage(load))
+const Search = lazyPage(() => import(/* webpackPrefetch: true */ '../search/Search'))
+const RepoHome = lazyPage(() => import(/* webpackPrefetch: true */ '../repos/RepoHome'))
+const RepoCreate = lazyPage(() => import('../repos/RepoCreate'))
+const CompareVersions = lazyPage(() => import('../repos/CompareVersions'))
+const UserHome = lazyPage(() => import('../users/UserHome'))
+const UserEdit = lazyPage(() => import('../users/UserEdit'))
+const UserSettings = lazyPage(() => import('../users/UserSettings'))
+const OrgHome = lazyPage(() => import('../orgs/OrgHome'))
+const OrgCreate = lazyPage(() => import('../orgs/OrgCreate'))
+const URLRegistry = lazyPage(() => import('../url-registry/URLRegistry'))
+const ImportHome = lazyPage(() => import('../imports/ImportHome'))
+const ConceptsComparison = lazyPage(() => import('../concepts/ConceptsComparison'))
+const MappingsComparison = lazyPage(() => import('../mappings/MappingsComparison'))
 
 
 const AuthenticationRequiredRoute = ({component: Component, ...rest}) => (
@@ -170,6 +176,7 @@ const App = props => {
             {
               networkError ?
                 <NetworkError /> :
+            <React.Suspense fallback={<PageLoading />}>
             <Switch>
               <Route exact path="/oidc/login" component={OIDLoginCallback} />
               <Route path="/signin" component={SigninRedirect} />
@@ -243,6 +250,7 @@ const App = props => {
               <Route exact path='/403' component={Error403} />
               <Route component={Error404} />
             </Switch>
+            </React.Suspense>
             }
             <Alert message={alert?.message} onClose={() => setAlert(false)} severity={alert?.severity} duration={alert?.duration} action={alert?.action} />
           </main>
