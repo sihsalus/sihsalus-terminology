@@ -29,7 +29,7 @@ class SearchRequestsTest(SimpleTestCase):
             search, ['name', 'synonyms', 'extras.foo', 'extras.exact', 'description']).to_dict()
 
         def own(*clauses):
-            return {'highlight_query': {'bool': {'should': list(clauses)}}}
+            return {'highlight_query': {'bool': {'should': list(clauses)}}, 'require_field_match': False}
 
         self.assertEqual(request['query'], search.to_dict()['query'])
         self.assertEqual(request['highlight'], {'fields': {
@@ -41,3 +41,14 @@ class SearchRequestsTest(SimpleTestCase):
 
     def test_nothing_to_highlight_without_a_query(self):
         self.assertEqual(CustomESSearch.highlight(Search(), ['name']).to_dict(), Search().to_dict())
+
+    def test_consecutive_words_are_marked_together(self):
+        marks = CustomESSearch.join_marks({
+            'name': ['<em>Diabetes</em> <em>mellitus</em> tipo <em>2</em>'],
+            'id': ['<em>E11</em>', '<em>E11.9</em>']
+        })
+
+        self.assertEqual(marks, {
+            'name': ['<em>Diabetes mellitus</em> tipo <em>2</em>'],
+            'id': ['<em>E11</em>', '<em>E11.9</em>']
+        })
