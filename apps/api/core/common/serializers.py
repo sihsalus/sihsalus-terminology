@@ -1,6 +1,7 @@
+from django.db.models.manager import BaseManager
 from pydash import get
 from rest_framework.fields import CharField, JSONField, SerializerMethodField, FloatField, ChoiceField
-from rest_framework.serializers import Serializer, Field, ValidationError, ModelSerializer
+from rest_framework.serializers import Serializer, Field, ValidationError, ModelSerializer, ListSerializer
 
 from core import settings
 from core.code_systems.constants import RESOURCE_TYPE as CODE_SYSTEM_RESOURCE_TYPE
@@ -24,6 +25,15 @@ class RootSerializer(Serializer):  # pylint: disable=abstract-method
 
 class TaskSerializer(Serializer):  # pylint: disable=abstract-method
     pass
+
+
+class SourceChildListSerializer(ListSerializer):  # pylint: disable=abstract-method
+    """Loads what all the concepts or mappings of the list need before serializing them."""
+    def to_representation(self, data):
+        resources = list(data.all() if isinstance(data, BaseManager) else data)
+        if resources:
+            self.child.Meta.model.load_for_list(resources)
+        return super().to_representation(resources)
 
 
 class ReadSerializerMixin:

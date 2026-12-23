@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction, models
-from django.db.models import Q, F, QuerySet
+from django.db.models import Q, F, QuerySet, prefetch_related_objects
 from django.http import HttpResponseForbidden, Http404
 from django.shortcuts import redirect
 from django.urls import resolve, Resolver404
@@ -633,8 +633,36 @@ class SourceChildMixin(ChecksumModel):
     _counted = models.BooleanField(default=True, null=True, blank=True)
     _index = models.BooleanField(default=True)
 
+    LIST_RELATIONS = ()
+
     class Meta:
         abstract = True
+
+    @classmethod
+    def load_for_list(cls, resources):
+        """Loads what a list shows of its resources with a few queries for all of them, instead of several for each."""
+        from core.sources.models import Source  # pylint: disable=import-outside-toplevel
+        prefetch_related_objects(resources, *cls.LIST_RELATIONS)
+
+        key = f'{cls._meta.model_name}_id'
+        source_version_ids = dict(
+            cls.sources.through.objects.filter(
+                **{f'{key}__in': [resource.id for resource in resources]}
+            ).exclude(source__version=HEAD).order_by(key, '-source__created_at').distinct(key).values_list(
+                key, 'source_id'))
+        source_versions = Source.objects.in_bulk(set(source_version_ids.values()))
+
+        latest_version_uris = dict(
+            cls.objects.filter(
+                versioned_object_id__in=[resource.id for resource in resources if resource.is_versioned_object],
+                is_active=True, is_latest_version=True
+            ).exclude(id=F('versioned_object_id')).order_by('versioned_object_id', '-created_at').distinct(
+                'versioned_object_id').values_list('versioned_object_id', 'uri'))
+
+        # pylint: disable=protected-access
+        for resource in resources:
+            resource._latest_source_version = source_versions.get(source_version_ids.get(resource.id))
+            resource._latest_version_uri = latest_version_uris.get(resource.id)
 
     def calculate_uri(self):
         uri = self.parent.uri + self.resource_type.lower() + 's/' + str(self.mnemonic) + '/'
@@ -744,7 +772,7 @@ class SourceChildMixin(ChecksumModel):
     @property
     def version_url(self):
         if self.is_versioned_object:
-            return self.get_latest_version().uri
+            return getattr(self, '_latest_version_uri', None) or self.get_latest_version().uri
         return self.uri
 
     @property

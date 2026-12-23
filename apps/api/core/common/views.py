@@ -794,8 +794,8 @@ class BaseAPIView(generics.GenericAPIView, PathWalkerMixin):
             results = results.sort(*self._get_sort_attribute())
 
         if self.request.query_params.get(INCLUDE_SEARCH_META_PARAM) in get_truthy_values():
-            results = results.highlight(
-                *self.clean_fields_for_highlight(set(compact(self.get_wildcard_search_fields().keys()))))
+            results = CustomESSearch.highlight(
+                results, self.clean_fields_for_highlight(set(compact(self.get_wildcard_search_fields().keys()))))
 
         return results
 
@@ -958,7 +958,7 @@ class BaseAPIView(generics.GenericAPIView, PathWalkerMixin):
                 }
             )
         if fields and highlight and self.request.query_params.get(INCLUDE_SEARCH_META_PARAM) in get_truthy_values():
-            results = results.highlight(*self.clean_fields_for_highlight(fields))
+            results = CustomESSearch.highlight(results, self.clean_fields_for_highlight(fields))
         results = results.source(excludes=['_synonyms_embeddings', '_embeddings'])
         return results.sort(*sort_attrs) if sort else results
 

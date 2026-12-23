@@ -5,9 +5,10 @@ from unittest.mock import ANY, Mock, patch
 import factory
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 from django.http import Http404, QueryDict
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from pydash import omit
 
 from core.collections.models import CollectionReference
@@ -2771,6 +2772,36 @@ class ConceptSerializersTest(OCLTestCase):
     def test_concept_detail_serializer_create_parent_version_defaults_true(self):
         serializer = ConceptDetailSerializer(context=self.build_context())
         self.assertTrue(serializer.create_parent_version)
+
+    def test_list_makes_the_same_queries_for_any_number_of_concepts(self):
+        source = OrganizationSourceFactory()
+        concepts = [ConceptFactory(parent=source, names=1) for _ in range(3)] + [ConceptFactory(names=1)]
+        latest_versions = [concept.get_latest_version() for concept in concepts]
+        for version, released in [('v1', latest_versions[:2]), ('v2', latest_versions[:1])]:
+            source_version = OrganizationSourceFactory(
+                mnemonic=source.mnemonic, organization=source.organization, version=version)
+            for concept in released:
+                concept.sources.add(source_version)
+
+        def fetch(items):
+            return Concept.objects.filter(id__in=[item.id for item in items]).prefetch_related(
+                'names', 'descriptions').select_related('created_by', 'updated_by').order_by('id')
+
+        def serialize(items):
+            with CaptureQueriesContext(connection) as queries:
+                data = ConceptListSerializer(fetch(items), many=True, context=self.build_context()).data
+            return data, len(queries)
+
+        everything = concepts + latest_versions
+        one_by_one = [  # goes first because it also stores the missing checksums
+            ConceptListSerializer(concept, context=self.build_context()).data for concept in fetch(everything)]
+        data, queries = serialize(everything)
+
+        self.assertEqual(data, one_by_one)
+        self.assertEqual(queries, serialize([concepts[0], latest_versions[0]])[1])
+        released_in = {concept['uuid']: concept['latest_source_version'] for concept in data}
+        self.assertEqual(
+            [released_in[str(concept.id)] for concept in latest_versions], ['v2', 'v1', None, None])
 
     def test_get_references_returns_none_without_collection_instance(self):
         concept = ConceptFactory()

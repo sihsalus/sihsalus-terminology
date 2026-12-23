@@ -96,6 +96,11 @@ class Mapping(MappingValidationMixin, SourceChildMixin, VersionedModel):
     to_source_url = models.TextField(null=True, blank=True, db_index=True)
     to_source_version = models.TextField(null=True, blank=True)
 
+    LIST_RELATIONS = (
+        'updated_by', 'from_concept__parent', 'to_concept__parent', 'from_source__organization', 'from_source__user',
+        'to_source__organization', 'to_source__user'
+    )
+
     logo_path = None
     name = None
     full_name = None
@@ -416,6 +421,8 @@ class Mapping(MappingValidationMixin, SourceChildMixin, VersionedModel):
 
     @property
     def latest_source_version(self):
+        if hasattr(self, '_latest_source_version'):  # loaded for the whole list
+            return self._latest_source_version
         return self.sources.exclude(version=HEAD).order_by('-created_at').first()
 
     @classmethod
