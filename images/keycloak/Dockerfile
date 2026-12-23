@@ -1,12 +1,15 @@
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43 AS upstream
 
 # Update UBI packages and their RPM database together until the upstream image
-# includes the glibc fix for CVE-2026-136270.
+# includes the fixes for glibc (CVE-2026-136270), NSS (CVE-2026-149235) and
+# SQLite (CVE-2026-154739 and CVE-2026-154740).
 FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:b53a088876cc7b894a4facb45f9e9833bd13f33c017208932ad24d263314c7b9 AS os-update
 COPY --from=upstream / /mnt/rootfs/
 RUN dnf --installroot=/mnt/rootfs --releasever=9 --setopt=install_weak_deps=False \
-        upgrade -y glibc glibc-common glibc-langpack-en \
-    && rpm --root /mnt/rootfs -q glibc glibc-common glibc-langpack-en \
+        upgrade -y glibc glibc-common glibc-langpack-en nspr nss nss-softokn \
+        nss-softokn-freebl nss-sysinit nss-util sqlite-libs \
+    && rpm --root /mnt/rootfs -q glibc glibc-common glibc-langpack-en nspr nss nss-softokn \
+        nss-softokn-freebl nss-sysinit nss-util sqlite-libs \
     && dnf --installroot=/mnt/rootfs clean all
 
 FROM scratch AS keycloak
