@@ -237,8 +237,16 @@ class CustomESSearch:
                 clauses[field].append(clause)
         for field, field_clauses in clauses.items():
             if field_clauses:
-                search = search.highlight(field, highlight_query={'bool': {'should': field_clauses}})
+                # The clauses are already the ones of the field. Requiring it again only makes Elasticsearch prepare the
+                # fuzzy terms for each result, which took most of the search time.
+                search = search.highlight(
+                    field, highlight_query={'bool': {'should': field_clauses}}, require_field_match=False)
         return search
+
+    @staticmethod
+    def join_marks(highlight):
+        """Marks consecutive words together, because the words of a phrase come marked one by one."""
+        return {field: [text.replace('</em> <em>', ' ') for text in texts] for field, texts in highlight.items()}
 
     @classmethod
     def __get_field_clauses(cls, query):
@@ -316,7 +324,7 @@ class CustomESSearch:
             } if normalized_score else raw_score
             highlight = get(result, 'highlight')
             if highlight:
-                self.highlights[int(_id)] = highlight.to_dict()
+                self.highlights[int(_id)] = self.join_marks(highlight.to_dict())
         if self.document and self.document.__name__ == 'RepoDocument':
             from core.sources.models import Source
             from core.collections.models import Collection
