@@ -66,9 +66,10 @@ tarea coordinadora necesita los resultados de sus subtareas.
 limitado de segundos. Su valor predeterminado es cero. Los workers prefork pueden
 usar una ventana corta para reducir el coste de abrir una conexión por tarea;
 Django comprueba su salud y Celery cierra las conexiones caducadas o inutilizables
-entre tareas. El proceso web conserva el valor cero. Antes de habilitar esta
-opción, comprobar que PostgreSQL admite las conexiones de todos los procesos y
-hilos y medir el resultado con el mismo presupuesto de CPU y memoria.
+entre tareas. La API usa la misma ventana: cada proceso de Gunicorn conserva una
+sola conexión. Antes de ampliar esta opción, comprobar que PostgreSQL admite las
+conexiones de todos los procesos y hilos y medir el resultado con el mismo
+presupuesto de CPU y memoria.
 
 La construcción y operación se mantienen en este repositorio. El workflow
 **Terminology runtime** verifica y publica imágenes; su opción manual

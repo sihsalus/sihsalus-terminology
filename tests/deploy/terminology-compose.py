@@ -51,6 +51,8 @@ class TerminologyComposition(unittest.TestCase):
         self.assertEqual(services["worker"]["command"][-1], "2")
         self.assertEqual(services["importer"]["command"][0], "celery")
         self.assertEqual(services["importer"]["command"][-1], "1")
+        self.assertEqual(services["api"]["environment"]["WEB_CONCURRENCY"], "2")
+        self.assertEqual(services["api"]["environment"]["DB_CONN_MAX_AGE"], "60")
         for name in ("api", "worker", "importer", "scheduler"):
             self.assertNotIn("API_SUPERUSER_PASSWORD", services[name]["environment"])
             self.assertEqual(services[name]["environment"]["ALLOW_SELF_REGISTRATION"], "false")
