@@ -6,8 +6,9 @@ WORKDIR /src
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags='-s -w' -o /gosu .
 
 FROM postgres:14.24-alpine@sha256:4ea9e5ed06591da7ea23eb65465e8d3187fe79f4d5ec3ae976d29a33b013e77a
+# Refresh OS packages when the source revision changes.
+ARG SOURCE_COMMIT
 RUN apk upgrade --no-cache
 COPY --from=gosu /gosu /usr/local/bin/gosu
-ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.source="https://github.com/sihsalus/sihsalus-terminology" \
       org.opencontainers.image.revision="${SOURCE_COMMIT}"
