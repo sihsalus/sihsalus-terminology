@@ -13,6 +13,8 @@ FROM python:3.12-alpine AS runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     PATH=/opt/venv/bin:$PATH APP_HOME=/code \
     ENVIRONMENT=production NO_LM=TRUE NO_ENCODER=TRUE
+# Refresh OS packages when the source revision changes.
+ARG SOURCE_COMMIT
 RUN apk upgrade --no-cache && apk add --no-cache libpq curl bash ca-certificates && \
     /usr/local/bin/python -m pip uninstall -y setuptools wheel pip && \
     addgroup -g 10001 ocl && adduser -D -u 10001 -G ocl ocl && \
@@ -21,7 +23,6 @@ RUN apk upgrade --no-cache && apk add --no-cache libpq curl bash ca-certificates
 COPY --from=dependencies /opt/venv /opt/venv
 WORKDIR /code
 COPY --chown=ocl:ocl . .
-ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.source="https://github.com/sihsalus/sihsalus-terminology" \
     org.opencontainers.image.revision=$SOURCE_COMMIT
 USER ocl
