@@ -30,6 +30,8 @@ digest; no se compila en `gidis-terminology`.
    existentes; validar con `nginx -t` antes de recargar. Solo sustituir
    `${TERMINOLOGY_HOST}` y `${TERMINOLOGY_API_HOST}`: las variables de Nginx deben permanecer literales.
    Conservar `certbot.timer` y verificar que renueva el certificado.
+   Nginx guarda en `/var/cache/nginx-terminology` una copia comprimida de los archivos
+   web cuyo nombre cambia con su contenido; no hay que vaciarla al actualizar.
 
 ## Cambio de dominio
 

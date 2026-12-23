@@ -1,6 +1,14 @@
 # Installed on the dedicated terminology host; TLS is renewed by certbot.timer.
 # Signed export query strings carry temporary credentials; log only the URI path.
 log_format terminology '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent';
+# The web container has a quarter of a CPU and needs about a second to compress the bundles, so keep
+# each one compressed. Only what the container marks as cacheable is stored: files whose name changes
+# with their content.
+proxy_cache_path /var/cache/nginx-terminology levels=1:2 keys_zone=terminology_web:1m max_size=64m inactive=30d use_temp_path=off;
+map $http_accept_encoding $terminology_encoding {
+    default "";
+    "~*gzip" gzip;
+}
 server {
     listen 80;
     access_log /var/log/nginx/terminology_access.log terminology;
@@ -9,7 +17,7 @@ server {
 }
 
 server {
-    listen 443 ssl;
+    listen 443 ssl http2;
     access_log /var/log/nginx/terminology_access.log terminology;
     server_name ${TERMINOLOGY_HOST};
     ssl_certificate /etc/letsencrypt/live/${TERMINOLOGY_HOST}/fullchain.pem;
@@ -50,6 +58,14 @@ server {
     }
     location / {
         proxy_pass http://127.0.0.1:4000;
+        # The container only compresses for HTTP/1.1. One compressed copy serves every browser, so the
+        # key holds whether it accepts gzip instead of its whole Accept-Encoding.
+        proxy_http_version 1.1;
+        proxy_set_header Accept-Encoding $terminology_encoding;
+        proxy_cache terminology_web;
+        proxy_cache_key "$uri $terminology_encoding";
+        proxy_cache_lock on;
+        proxy_ignore_headers Vary;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-For $remote_addr;
@@ -57,7 +73,7 @@ server {
 }
 
 server {
-    listen 443 ssl;
+    listen 443 ssl http2;
     access_log /var/log/nginx/terminology_access.log terminology;
     server_name ${TERMINOLOGY_API_HOST};
     ssl_certificate /etc/letsencrypt/live/${TERMINOLOGY_HOST}/fullchain.pem;
