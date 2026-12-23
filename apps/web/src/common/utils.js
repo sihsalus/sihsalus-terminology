@@ -1094,7 +1094,8 @@ const getHighlightedTexts = items => {
 }
 
 
-export const highlightTexts = (items, texts, unmark=false) => {
+export const highlightTexts = async (items, texts, unmark=false) => {
+  const { default: Mark } = await import('mark.js')
   const markInstance = new Mark(document.querySelectorAll('.searchable'))
   const _texts = texts || getHighlightedTexts(items)
   const options = {

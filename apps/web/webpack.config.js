@@ -53,8 +53,13 @@ module.exports = (env) => {
         maxAsyncRequests: 30,
         maxInitialRequests: 30,
         cacheGroups: {
-          default: false,
-          vendors: false,
+          // Pages load on demand: what several of them use goes to files they share instead of into each one.
+          default: {
+            minChunks: 2,
+            minSize: 20000,
+            priority: -20,
+            reuseExistingChunk: true
+          },
           react: {
             chunks: 'all',
             test: /[\\/]node_modules[\\/](react|react-dom|react-router-dom)[\\/]/,
