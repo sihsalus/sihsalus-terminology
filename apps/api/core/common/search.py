@@ -51,6 +51,14 @@ class CustomESFacetedSearch(FacetedSearch):
             return search.query('multi_match', query=search_str)
         return search
 
+    def highlight(self, search):
+        """Facets are only counts, so there is nothing to highlight."""
+        return search
+
+    def build_search(self):
+        """Facets are only counts, so ask for no results."""
+        return super().build_search().extra(size=0)
+
     def params(self, **kwargs):
         self._s = self._s.params(**kwargs)
 
@@ -216,6 +224,34 @@ class CustomESSearch:
     def __fuzzy_criteria(boost, field, max_expansions, word):
         return Q(
             {'fuzzy': {field: {'value': word, 'boost': boost, 'fuzziness': 'AUTO', 'max_expansions': max_expansions}}})
+
+    @classmethod
+    def highlight(cls, search, fields):
+        """
+        Highlights each field with its own clauses of the query. Elasticsearch ignores the clauses of other fields, but
+        by default it still prepares the whole query, wildcards and fuzzy terms included, for each field of each result.
+        """
+        clauses = {field: [] for field in fields}
+        for field, clause in cls.__get_field_clauses(search.to_dict().get('query') or {}):
+            if field in clauses:
+                clauses[field].append(clause)
+        for field, field_clauses in clauses.items():
+            if field_clauses:
+                search = search.highlight(field, highlight_query={'bool': {'should': field_clauses}})
+        return search
+
+    @classmethod
+    def __get_field_clauses(cls, query):
+        """Yields (field, clause) for the clauses of a query, except for the ones that must not match."""
+        for name, body in query.items():
+            if name == 'bool':
+                for occurrence in ('must', 'filter', 'should'):
+                    clauses = body.get(occurrence) or []
+                    for clause in clauses if isinstance(clauses, list) else [clauses]:
+                        yield from cls.__get_field_clauses(clause)
+            else:
+                for field in body.get('fields') or body:
+                    yield field, query
 
     def apply_aggregation_score_histogram(self):
         self._dsl_search.aggs.bucket(

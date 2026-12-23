@@ -280,6 +280,7 @@ class Concept(ConceptValidationMixin, SourceChildMixin, VersionedModel):  # pyli
     cascaded_entries = None
     terminal = None
     _requested_locale = None
+    LIST_RELATIONS = ('parent',)
 
     es_fields = {
         'id': {'sortable': False, 'filterable': True, 'exact': True},
@@ -956,11 +957,9 @@ class Concept(ConceptValidationMixin, SourceChildMixin, VersionedModel):  # pyli
 
     @property
     def latest_source_version(self):
+        if hasattr(self, '_latest_source_version'):  # loaded for the whole list
+            return self._latest_source_version
         return self.sources.exclude(version=HEAD).order_by('-created_at').first()
-
-    def get_source_version_before_creation(self):
-        return self.sources.exclude(version=HEAD).filter(
-            created_at__lte=self.created_at).order_by('-created_at').first()
 
     @property
     def properties(self):
@@ -1004,7 +1003,7 @@ class Concept(ConceptValidationMixin, SourceChildMixin, VersionedModel):  # pyli
         if self.is_versioned_object:
             return self.parent
 
-        return self.latest_source_version or self.get_source_version_before_creation() or self.parent
+        return self.latest_source_version or self.parent
 
     def __get_properties_from_extras_and_definitions(self, definitions, summary=False, return_all=True):
         extras = self.extras or {}

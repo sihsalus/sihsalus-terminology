@@ -2,6 +2,8 @@ from uuid import UUID
 
 import factory
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from core.common.constants import HEAD, OPENMRS_VALIDATION_SCHEMA
 from core.common.tests import OCLTestCase
@@ -20,6 +22,36 @@ from core.users.models import UserProfile
 
 
 class MappingTest(OCLTestCase):
+    def test_list_makes_the_same_queries_for_any_number_of_mappings(self):
+        concepts = [ConceptFactory(names=1) for _ in range(4)]
+        mappings = [
+            MappingFactory(
+                from_concept=from_concept, from_source=from_concept.parent,
+                to_concept=to_concept, to_source=to_concept.parent
+            ) for from_concept, to_concept in zip(concepts, concepts[1:])
+        ]
+        released = OrganizationSourceFactory(
+            mnemonic=mappings[0].parent.mnemonic, organization=mappings[0].parent.organization, version='v1')
+        mappings[0].sources.add(released)
+
+        def fetch(items):
+            return Mapping.objects.filter(id__in=[item.id for item in items]).select_related(
+                'from_concept', 'to_concept').prefetch_related(
+                    'from_concept__names', 'to_concept__names').order_by('id')
+
+        def serialize(items):
+            with CaptureQueriesContext(connection) as queries:
+                data = MappingListSerializer(fetch(items), many=True).data
+            return data, len(queries)
+
+        # goes first because it also stores the missing checksums
+        one_by_one = [MappingListSerializer(mapping).data for mapping in fetch(mappings)]
+        data, queries = serialize(mappings)
+
+        self.assertEqual(data, one_by_one)
+        self.assertEqual(queries, serialize(mappings[:1])[1])
+        self.assertEqual([mapping['latest_source_version'] for mapping in data], ['v1', None, None])
+
     def test_mapping(self):
         self.assertEqual(Mapping(mnemonic='foobar').mapping, 'foobar')
 
