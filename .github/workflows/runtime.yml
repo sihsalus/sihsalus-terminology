@@ -28,7 +28,7 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - run: npm audit --package-lock-only --omit=dev --audit-level=high
@@ -50,7 +50,7 @@ jobs:
       ANALYTICS_API: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: pip
@@ -67,7 +67,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: python -m pip install aiosmtpd==1.4.6
@@ -75,7 +75,7 @@ jobs:
         run: docker build --build-arg SOURCE_COMMIT="$GITHUB_SHA" -t terminology-keycloak:ci images/keycloak
       - name: Test with synthetic accounts and a local SMTP sink
         run: python3 -B tests/deploy/keycloak-runtime.py
-      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
         with:
           version: v0.74.0
           cache: true
@@ -103,7 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -163,7 +163,7 @@ jobs:
           fi
           printf '%s\n' "$IMAGE" > image-ref.txt
           printf 'Image bytes: %s\n' "$size" >> "$GITHUB_STEP_SUMMARY"
-      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
         with:
           version: v0.74.0
           cache: true
@@ -171,7 +171,7 @@ jobs:
         env:
           IMAGE: ghcr.io/sihsalus/terminology-${{ matrix.app }}@${{ steps.build.outputs.digest }}
         run: trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output security.json "$IMAGE"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && steps.build.outcome == 'success'
         with:
           name: terminology-${{ matrix.app }}-${{ github.sha }}
@@ -191,7 +191,7 @@ jobs:
           python3 -B -m unittest discover -s tests/deploy -p 'test_*.py' -v
           python3 -B tests/deploy/terminology-compose.py
           for script in scripts/deploy/*.sh scripts/terminology/*.sh scripts/security/*.sh; do bash -n "$script"; done
-      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
         with:
           version: v0.74.0
           cache: true
@@ -215,7 +215,7 @@ jobs:
             trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output "reports/$service.json" "$image" || failed=1
           done
           exit "$failed"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: terminology-service-security
@@ -229,7 +229,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           pattern: terminology-*
@@ -237,7 +237,7 @@ jobs:
         run: |
           python3 scripts/terminology/release.py manifest artifacts --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" > release.json
           printf 'Verified release: %s (run %s). Not deployed.\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terminology-release-${{ github.sha }}
           path: release.json
